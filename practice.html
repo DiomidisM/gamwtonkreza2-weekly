@@ -75,7 +75,7 @@ a:hover { text-decoration-style: solid; }
   html, body { height: 100%; }
   .app { height: 100%; }
   .chart { flex: 1; min-width: 0; height: 100%; }
-  .side { width: 392px; flex: none; overflow-y: auto; border-left: 2px solid var(--foreground); background: var(--background); }
+  .side { width: 392px; flex: none; overflow-y: auto; border-right: 2px solid var(--foreground); background: var(--background); }
   .side .pad { padding-left: 24px; }
   .log { flex: 1; }
 }
@@ -86,6 +86,7 @@ a:hover { text-decoration-style: solid; }
   .chart { order: 2; height: 62vh; height: min(62svh, 620px, calc(100vw + 40px)); min-height: 300px; border-block: 2px solid var(--foreground); }
   .panel { order: 3; }
   .log { order: 4; }
+  .ver { order: 5; }
   .pad { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 }
 
@@ -285,6 +286,8 @@ button.pip:hover { transform: translateY(-2px); box-shadow: 0 2px 0 var(--foregr
 .rounds li.pick:hover { background: var(--muted); }
 .rounds li.sel { background: var(--muted); box-shadow: inset 4px 0 0 var(--foreground); }
 .credits { margin: 22px 0 0; font-size: 12px; color: var(--muted-foreground); }
+/* the version, bottom left of the page (desktop: bottom of the side column, not over the map) */
+.ver { margin: -18px 0 0; padding-block: 0 8px; font: 500 10px var(--mono); letter-spacing: .06em; color: var(--muted-foreground); opacity: .6; user-select: text; -webkit-user-select: text; }
 
 @media (max-width: 859.98px) {
   /* on phones the counter boxes sit at the end of the page, so they never cover the answer box */
@@ -578,6 +581,7 @@ a.secondary { display: inline-flex; align-items: center; text-decoration: none; 
       <ol class="rounds" id="rounds"></ol>
       <p class="credits">Κάθε Δευτέρα το παιχνίδι ανανεώνεται με 5 καινούργια μέρη: 3 με 5.000+ κατοίκους και 2 με 1.000+. Όχι η ίδια η Αθήνα και η Θεσσαλονίκη, αλλά τα προάστιά τους ναι. Δεδομένα: Wikidata, Natural Earth, geoBoundaries, OpenStreetMap.</p>
     </section>
+    <p class="ver pad" id="ver">v1.2.2</p>
   </div>
 
   <section class="chart" id="chart" aria-label="Χάρτης">
@@ -1180,13 +1184,15 @@ $('#arch').addEventListener('click', e => {
 });
 if (PRACTICE) $('#archBtn').hidden = true;
 const SITE = 'https://diomidism.github.io/gamwtonkreza2-weekly/';
-// a shared link: #<day number>[a]-<the five answers' qids in base 36, dot-separated>-<name>
-// ("a": played from the archive). The places and the points come from the day itself.
+// a shared link: #<week number>[a]-<the five clicks, dot-separated>-<name>
+// ("a": played from the archive). The places and the points come from the week itself. The name keeps its letters
+// as typed (Greek too: "Γιώργος", not "%CE%93%CE%B9..."); anything else is %-encoded, so the link stays whole.
+const linkName = s => [...s].map(c => /[\p{L}\p{N}]/u.test(c) ? c : encodeURIComponent(c).replace(/[-_.!~*'()]/g, x => '%' + x.charCodeAt(0).toString(16).toUpperCase())).join('');
 // a click in the link: its place in 1/10,000 degrees from the map's corner, base 36: "x_y"
 const encPin = g => Math.round((g.lon - LON0) * 1e4).toString(36) + '_' + Math.round((LAT1 - g.lat) * 1e4).toString(36) + (g.hint ? 'h' : '');
 const decPin = s => { const h = s.endsWith('h'), [a, b] = s.replace(/h$/, '').split('_').map(v => parseInt(v, 36)); return { lon: LON0 + a / 1e4, lat: LAT1 - b / 1e4, hint: h }; };
 function shareLink() {
-  return SITE + '#' + dayNum(S.day) + (S.arch ? 'a' : '') + '-' + S.guesses.map(encPin).join('.') + '-' + encodeURIComponent(store.get('name', '').trim());
+  return SITE + '#' + dayNum(S.day) + (S.arch ? 'a' : '') + '-' + S.guesses.map(encPin).join('.') + '-' + linkName(store.get('name', '').trim());
 }
 function parseShare(h) {
   const m = /^#(\d{1,5})(a?)-([0-9a-z]{1,6}_[0-9a-z]{1,6}h?(?:\.[0-9a-z]{1,6}_[0-9a-z]{1,6}h?){4})-(.*)$/.exec(h);
@@ -2001,7 +2007,7 @@ const lbUnround = r => ({ lon: r.lon, lat: r.lat, d: r.d, pts: r.pts, ...(r.hint
 function lbShareHash(day, g) {  // a player's week from the board -> the address of the shared view (the five clicks), or null
   const rs = g.rounds || [];
   if (rs.length !== 5 || !rs.every(r => Number.isFinite(r.lon) && Number.isFinite(r.lat))) return null;
-  return '#' + dayNum(day) + (g.late ? 'a' : '') + '-' + rs.map(encPin).join('.') + '-' + encodeURIComponent(g.name || 'Φίλος');
+  return '#' + dayNum(day) + (g.late ? 'a' : '') + '-' + rs.map(encPin).join('.') + '-' + linkName(g.name || 'Φίλος');
 }
 const rndHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 const uuid4 = () => { const h = rndHex(16); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${'89ab'[parseInt(h[16], 16) & 3]}${h.slice(17, 20)}-${h.slice(20, 32)}`; };
