@@ -563,6 +563,13 @@ a.secondary { display: inline-flex; align-items: center; text-decoration: none; 
 .gamesw:hover, .gamesw:focus-visible { background: var(--accent-neon); outline: none; }
 .logsw { float: right; margin-top: -2px; }  /* the daily <-> weekly button: by the rounds while playing, by «Εξάσκηση» at the end */
 #practwrap .gamesw { padding: 0 14px; min-height: 48px; display: inline-flex; align-items: center; border-width: 2px; font-size: 12px; }
+/* «Excel»: one tab of the league sheet (Google Sheets "publish to web") inside the page, read only */
+#xl { width: min(1400px, calc(100vw - 16px)); height: min(92vh, 1100px); max-height: none; padding: 0; overflow: hidden; background: var(--background); color: var(--foreground); border: 2px solid var(--foreground); box-shadow: 6px 6px 0 var(--foreground); }
+#xl::backdrop { background: rgba(19, 17, 15, .45); }
+#xl .dlg { height: 100%; box-sizing: border-box; grid-template-rows: auto 1fr; padding: 12px 14px 14px; gap: 10px; }
+#xl .dlg-head { padding-bottom: 8px; }
+#xl .xlhl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+#xl iframe { display: block; width: 100%; height: 100%; border: 1px solid var(--border); background: #fff; }
 </style>
 </head>
 <body>
@@ -572,7 +579,7 @@ a.secondary { display: inline-flex; align-items: center; text-decoration: none; 
     <header class="top pad">
       <div class="brand">
         <h1><span class="hname">gamwtonkreza2 <small class="wk">(weekly)</small></span> <span class="practag" id="archtag" hidden>Αρχείο</span></h1>
-        <div class="dateline"><p class="date" id="date"></p><span class="dlinks"><button type="button" class="linkbtn" id="statsBtn">Στατιστικά</button><button type="button" class="linkbtn" id="archBtn">Αρχείο</button><button type="button" class="linkbtn" id="grpBtn">Leaderboard</button></span></div>
+        <div class="dateline"><p class="date" id="date"></p><span class="dlinks"><button type="button" class="linkbtn" id="statsBtn">Στατιστικά</button><button type="button" class="linkbtn" id="archBtn">Αρχείο</button><button type="button" class="linkbtn" id="grpBtn">Leaderboard</button><a class="linkbtn" id="leagueLink" href="https://docs.google.com/spreadsheets/d/e/2PACX-1vTzlerS4fgTZM0VhSnBb27vW6-Sf_N8NHseYfL5OCQ1eeB6zZlCJUjjyLu0QXgTDLAtvqeJL2sr8XJt/pubhtml?gid=561384863&amp;single=true&amp;widget=false&amp;headers=false&amp;chrome=false" target="_blank" rel="noopener">Excel</a></span></div>
       </div>
       <p class="tag">Βρες στον χάρτη την πόλη ή το χωριό που σου λέει, όσο πιο κοντά γίνεται κάθε φορά.</p>
       <div class="status">
@@ -683,7 +690,7 @@ a.secondary { display: inline-flex; align-items: center; text-decoration: none; 
       <ol class="rounds" id="rounds"></ol>
       <p class="credits">Κάθε Δευτέρα το παιχνίδι ανανεώνεται με 5 καινούργια μέρη: 3 με 5.000+ κατοίκους και 2 με 1.000+. Όχι η ίδια η Αθήνα και η Θεσσαλονίκη, αλλά τα προάστιά τους ναι. Δεδομένα: Wikidata, Natural Earth, geoBoundaries, OpenStreetMap.</p>
     </section>
-    <p class="ver pad" id="ver">v1.4.1 · 7/12/26</p>
+    <p class="ver pad" id="ver">v1.4.2 · 7/12/26</p>
   </div>
 
   <section class="chart" id="chart" aria-label="Χάρτης">
@@ -730,6 +737,12 @@ a.secondary { display: inline-flex; align-items: center; text-decoration: none; 
     <div class="grpscope" id="grpScope" role="group" aria-label="Ποιες μέρες μετράνε" hidden><button type="button" data-v="m" id="grpMonth"></button><button type="button" data-v="all">Όλα</button><button type="button" data-v="wins">Ιστορικό νικητών</button></div>
     <div id="grpBody"></div>
     <p class="note">Όλοι όσοι είναι στην κατάταξη. Μέσος όρος από όλα τους τα παιχνίδια. Νίκη: πρώτος της εβδομάδας ανάμεσα σε όσους την έπαιξαν μέσα στην εβδομάδα της. Πάτα ένα όνομα για τις εβδομάδες του/της, και μια εβδομάδα για τις απαντήσεις στον χάρτη.</p>
+  </div>
+</dialog>
+<dialog id="xl" lang="el" aria-labelledby="xlTitle">
+  <div class="dlg">
+    <div class="dlg-head"><div class="xlhl"><h2 id="xlTitle">Excel</h2><div class="grpscope" id="xlTabs" role="group" aria-label="Καρτέλα"></div></div><button type="button" class="dlg-close" id="xlClose" aria-label="Κλείσιμο"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <iframe id="xlFrame" title="Excel"></iframe>
   </div>
 </dialog>
 <dialog id="lbGate" lang="el" aria-labelledby="lbGateTitle">
@@ -1303,13 +1316,22 @@ const SITE = 'https://diomidism.github.io/gamwtonkreza2-weekly/';
 // as typed (Greek too: "Γιώργος", not "%CE%93%CE%B9..."); anything else is %-encoded, so the link stays whole.
 const linkName = s => [...s].map(c => /[\p{L}\p{N}]/u.test(c) ? c : encodeURIComponent(c).replace(/[-_.!~*'()]/g, x => '%' + x.charCodeAt(0).toString(16).toUpperCase())).join('');
 // a click in the link: its place in 1/10,000 degrees from the map's corner, base 36: "x_y"
-const encPin = g => Math.round((g.lon - LON0) * 1e4).toString(36) + '_' + Math.round((LAT1 - g.lat) * 1e4).toString(36) + (g.hint ? 'h' : '');
-const decPin = s => { const h = s.endsWith('h'), [a, b] = s.replace(/h$/, '').split('_').map(v => parseInt(v, 36)); return { lon: LON0 + a / 1e4, lat: LAT1 - b / 1e4, hint: h }; };
+// + "H" if the hint was used. (Until 7 Dec 2026 a small "h", which is also a base-36 digit: "13kh" lost its last digit
+// and the click landed hundreds of km away. An old link ending in "h" is read both ways; sharedState keeps the reading
+// nearer to the round's place.)
+const encPin = g => Math.round((g.lon - LON0) * 1e4).toString(36) + '_' + Math.round((LAT1 - g.lat) * 1e4).toString(36) + (g.hint ? 'H' : '');
+const decPin = s => {
+  const dec = (v, hint) => { const [a, b] = v.split('_').map(x => parseInt(x, 36)); return { lon: LON0 + a / 1e4, lat: LAT1 - b / 1e4, hint }; };
+  if (s.endsWith('H')) return dec(s.slice(0, -1), true);
+  const p = dec(s, false);
+  if (s.endsWith('h')) p.old = dec(s.slice(0, -1), true);
+  return p;
+};
 function shareLink() {
   return SITE + '#' + dayNum(S.day) + (S.arch ? 'a' : '') + '-' + S.guesses.map(encPin).join('.') + '-' + linkName(store.get('name', '').trim());
 }
 function parseShare(h) {
-  const m = /^#(\d{1,5})(a?)-([0-9a-z]{1,6}_[0-9a-z]{1,6}h?(?:\.[0-9a-z]{1,6}_[0-9a-z]{1,6}h?){4})-(.*)$/.exec(h);
+  const m = /^#(\d{1,5})(a?)-([0-9a-z]{1,6}_[0-9a-z]{1,6}H?(?:\.[0-9a-z]{1,6}_[0-9a-z]{1,6}H?){4})-(.*)$/.exec(h);
   if (!m) return null;
   const n = +m[1], qs = m[3].split('.').map(decPin);
   if (n < 1 || n > dayNum(todayKey()) || !qs.every(q => Number.isFinite(q.lon) && Number.isFinite(q.lat))) return null;
@@ -1322,7 +1344,9 @@ function parseShare(h) {
 function sharedState(L) {
   const targets = dailyTargets(L.day);
   const guesses = L.qs.map((q, k) => {
-    const d = km(q, BYQ.get(targets[k]));
+    const t = BYQ.get(targets[k]);
+    if (q.old && km(q.old, t) < km(q, t)) q = q.old;
+    const d = km(q, t);
     return { lon: +q.lon.toFixed(5), lat: +q.lat.toFixed(5), d: Math.round(d * 100) / 100, pts: Math.max(0, points(d) - (q.hint ? HINT_COST : 0)), ...(q.hint ? { hint: true } : {}) };
   });
   return { v: SAVE_V, day: L.day, targets, guesses, round: 4, phase: 'done', arch: L.arch, shared: L.name };
@@ -1452,7 +1476,7 @@ function showRound(k) {
 $('#pips').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) showRound(+b.dataset.k); });
 $('#rounds').addEventListener('click', e => { const li = e.target.closest('li[data-k]'); if (li && !e.target.closest('a')) showRound(+li.dataset.k); });
 $('#back').addEventListener('click', () => { view = null; renderAll(); focusView(true); $('#share').focus({ preventScroll: true }); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && view != null && !$('#stats').open && !$('#arch').open && !$('#grp').open) { view = null; renderAll(); focusView(true); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && view != null && !$('#stats').open && !$('#arch').open && !$('#grp').open && !$('#xl').open) { view = null; renderAll(); focusView(true); } });
 
 function copyResult(done = 'Αντιγράφηκε!') {
   if ($('#shareAns').checked && !PRACTICE && !store.get('name', '').trim()) {
@@ -2647,6 +2671,28 @@ document.addEventListener('click', e => {
 }, true);
 $('#grpScope').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b || !grpH) return; grpScope = b.dataset.v; renderGroup(); });
 $('#grpBtn').addEventListener('click', openGroup);
+// «Excel»: the league sheet's published tabs inside the page, not the whole Google Sheets app (the owner, 7 Dec 2026).
+// A button per tab: [label, gid, range (optional: only that part of the tab)]; the link's own gid is the one shown first.
+const XL_TABS = [['Weekly Scores', '332736903'], ['Weekly Sorted Scores', '561384863']];
+let xlTab = null;
+function xlShow(gid) {
+  const t = XL_TABS.find(x => x[1] === gid) || XL_TABS[0];
+  xlTab = t[1];
+  const base = $('#leagueLink').href.split('?')[0];
+  $('#xlFrame').src = `${base}?gid=${t[1]}&single=true&widget=false&headers=false&chrome=false${t[2] ? '&range=' + t[2] : ''}`;
+  for (const b of $('#xlTabs').children) b.setAttribute('aria-pressed', b.dataset.g === t[1]);
+}
+$('#xlTabs').innerHTML = XL_TABS.map(t => `<button type="button" data-g="${t[1]}">${t[0]}</button>`).join('');
+$('#xlTabs').addEventListener('click', e => { const b = e.target.closest('button[data-g]'); if (b) xlShow(b.dataset.g); });
+$('#leagueLink').addEventListener('click', e => {
+  const d = $('#xl');
+  if (typeof d.showModal !== 'function') return;     // an old browser: the link opens the page in a new tab
+  e.preventDefault();
+  xlShow(xlTab || ($('#leagueLink').href.match(/gid=(\d+)/) || [])[1]);
+  d.showModal();
+});
+$('#xlClose').addEventListener('click', () => closeDlg($('#xl')));
+$('#xl').addEventListener('click', e => { if (e.target === $('#xl')) closeDlg($('#xl')); });
 if (PRACTICE) $('#grpBtn').hidden = true;
 $('#grpClose').addEventListener('click', () => closeDlg($('#grp')));
 $('#grp').addEventListener('click', async e => {
