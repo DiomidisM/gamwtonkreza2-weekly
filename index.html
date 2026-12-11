@@ -690,7 +690,7 @@ a.secondary { display: inline-flex; align-items: center; text-decoration: none; 
       <ol class="rounds" id="rounds"></ol>
       <p class="credits">Κάθε Δευτέρα το παιχνίδι ανανεώνεται με 5 καινούργια μέρη: 3 με 5.000+ κατοίκους και 2 με 1.000+. Όχι η ίδια η Αθήνα και η Θεσσαλονίκη, αλλά τα προάστιά τους ναι. Δεδομένα: Wikidata, Natural Earth, geoBoundaries, OpenStreetMap.</p>
     </section>
-    <p class="ver pad" id="ver">v1.4.2 · 7/12/26</p>
+    <p class="ver pad" id="ver">v1.4.3 · 11/12/26</p>
   </div>
 
   <section class="chart" id="chart" aria-label="Χάρτης">
@@ -2419,7 +2419,12 @@ async function lbLoad(force) {
 function lbGameState(day, g, targets) {
   const rs = g && g.found && !g.locked ? g.rounds : null;
   if (!Array.isArray(rs) || rs.length !== 5) return null;
-  if (!rs.every((r, k) => r.t == null || r.t === targets[k])) return null;  // not this day's places
+  // not this day's places: the board's own places, if it has them all (#1 and #2 were drawn otherwise back then:
+  // a device without its own save of those days was refused, «έπαιξες ήδη από άλλη συσκευή», 11 Dec 2026)
+  if (!rs.every((r, k) => r.t == null || r.t === targets[k])) {
+    if (!rs.every(r => BYQ.has(r.t))) return null;
+    targets = rs.map(r => r.t);
+  }
   const st = { v: SAVE_V, day, targets: targets.slice(), guesses: rs.map(lbUnround), round: 4, phase: 'done', lbSent: lbMark(), ...(g.late ? { arch: true } : {}) };
   return validState(st) ? st : null;
 }
